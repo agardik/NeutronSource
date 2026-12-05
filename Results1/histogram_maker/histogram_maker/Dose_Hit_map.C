@@ -1,7 +1,7 @@
 void plotXY_Dose2D()
 {
     // Open file
-    TFile *f = TFile::Open("testoutput2.root");   // new file
+    TFile *f = TFile::Open("tungsten_1cm.root");   // new file
     if (!f || f->IsZombie()) { printf("Cannot open file\n"); return; }
     TTree *t = (TTree*)f->Get("Hits");
 
@@ -19,7 +19,7 @@ void plotXY_Dose2D()
     double rho = 2.33e-3;   // g/mm^3 (Si)
     double thickness = 2.0; // mm
 
-    int nx = 18, ny = 12;
+    int nx = 9, ny = 6;
 
     double xmin = 0, xmax = 200;
     double ymin = -120, ymax = 0;

@@ -31,6 +31,7 @@
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 #include "DetectorConstruction.hh"
+#include "HardCodedGeometryFactory.hh"
 
 #include "DetectorMessenger.hh"
 
@@ -396,335 +397,45 @@ G4Material *DetectorConstruction::MaterialWithSingleIsotope(G4String name,
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 G4VPhysicalVolume *DetectorConstruction::ConstructVolumes() {
-  // Cleanup old geometry
+  // Clean up the previous geometry before constructing a new one.
+  // This remains in DetectorConstruction because it is common to all
+  // hard-coded geometry implementations.
   G4GeometryManager::GetInstance()->OpenGeometry();
   G4PhysicalVolumeStore::GetInstance()->Clean();
   G4LogicalVolumeStore::GetInstance()->Clean();
   G4SolidStore::GetInstance()->Clean();
 
-  // ################################################################################//
-  // World
-  // ################################################################################//
-  fWorldSizeX = 1. * m;
-  fWorldSizeY = 1. * m;
-  fWorldSizeZ = 1. * m;
+  // Select the hard-coded geometry here. To use another implementation,
+  // change this name to the name registered in HardCodedGeometryFactory.cc.
+  const G4String geometryName = "NeutronMonitor";
+  auto geometry = CreateHardCodedGeometry(geometryName);
 
-  G4Box *sWorld = new G4Box("World", // name
-                            0.5 * fWorldSizeX, 0.5 * fWorldSizeY,
-                            0.5 * fWorldSizeZ); // dimensions
+  // Pass only the information the geometry needs. The geometry class does
+  // not access DetectorConstruction's internal members directly.
+  HardCodedGeometryConfig config;
+  config.worldMaterial = fWorldMaterial;
+  config.siliconMaterial = matSilicon;
+  config.aluminiumMaterial = fmatAlu;
+  config.gasMaterial = fHeCO2Material;
 
-  G4LogicalVolume *lWorld = new G4LogicalVolume(sWorld,         // shape
-                                                fWorldMaterial, // material
-                                                "World");       // name
+  config.worldSizeX = 1.0 * m;
+  config.worldSizeY = 1.0 * m;
+  config.worldSizeZ = 1.0 * m;
 
-  fPWorld = new G4PVPlacement(0,               // no rotation
-                              G4ThreeVector(), // at (0,0,0)
-                              lWorld,          // logical volume
-                              "World",         // name
-                              0,               // mother volume
-                              false,           // no boolean operation
-                              0);              // copy number
+  config.absorberSizeX = fAbsorSizeX;
+  config.absorberSizeY = fAbsorSizeY;
+  config.absorberSizeZ = fAbsorSizeZ;
+  config.createSiliconSlabs = CreateSiliconSlabs;
 
-  lWorld->SetVisAttributes(G4VisAttributes::GetInvisible());
-
-  // ################################################################################//
-  // Creating the silicon box around the monitor to measure energy deposition
-  // This is a hollow box located on the edge of the world.
-  // ################################################################################//
-  //
-  // Silicon Box - This is a silicon to calculate dose. It is a hollow box
-  // located on the edge of the world.
-  // if (CreateSiliconSlabs) {
-  // G4double skin = 1.0 * mm;
-  // G4double boxsizeX = 0.5 * fWorldSizeX * .99;
-  // G4double boxsizeY = 0.5 * fWorldSizeY * .99;
-  // G4double boxsizeZ = 0.5 * fWorldSizeZ * .99;
-
-  // auto SolidExterior = new G4Box("SolidExterior", boxsizeX, boxsizeY,
-  // boxsizeZ);
-
-  // auto SolidInterior = new G4Box("SolidInterior", boxsizeX - skin,
-  //                                boxsizeY - skin, boxsizeZ - skin);
-  // auto SiBox = new G4SubtractionSolid("SiBox", SolidExterior,
-  // SolidInterior); auto logSiBox = new G4LogicalVolume(SiBox, matSilicon,
-  // "logSiBox"); auto physSiBox =
-  //     new G4PVPlacement(0, {0, 0, 0}, logSiBox, "physSiBox", lWorld, false,
-  //     0);
-
-  // G4VisAttributes *logicSiBoxAtt = new G4VisAttributes(G4Color(0.5, 0.5,
-  // 0.5)); logSiBox->SetVisAttributes(logicSiBoxAtt);
-  // }
-  // ################################################################################//
-
-  // ################################################################################//
-  // Creating the silicon slabs around the monitor to measure energy deposition
-  // Here 4 different 2 mm thick slabs are created on 4 sides of the monitor.
-  // CreateSiliconSlabs parameter is set from macro file to enable/disable the
-  // geometry.
-  // ################################################################################//
-  if (CreateSiliconSlabs) {
-    G4double boxsizeX = 2.0 * mm;
-    G4double boxsizeY = 0.5 * fWorldSizeY * .99;
-    G4double boxsizeZ = 0.5 * fWorldSizeZ * .99;
-
-    auto SolidSiBox_1 =
-        new G4Box("SolidSiBox_1", boxsizeX, boxsizeY, boxsizeZ); // along X
-
-    G4LogicalVolume *logsiSlab_AlongX =
-        new G4LogicalVolume(SolidSiBox_1,        // shape
-                            matSilicon,          // material
-                            "logsiSlab_AlongX"); // name
-    auto physiSlab_AlongX = new G4PVPlacement(
-        0, {-(fWorldSizeX * .99 / 2. + 1.6 * mm), 0, 0}, logsiSlab_AlongX,
-        "physiSlab_AlongX", lWorld, false, 0);
-
-    // ******************************************************************************//
-    auto SolidSiBox_2 =
-        new G4Box("SolidSiBox_2", boxsizeZ, boxsizeY, boxsizeX); // along Z
-    G4LogicalVolume *logsiSlab_AlongZ_1 =
-        new G4LogicalVolume(SolidSiBox_2,          // shape
-                            matSilicon,            // material
-                            "logsiSlab_AlongZ_1"); // name
-    auto physiSlab_AlongZ_1 = new G4PVPlacement(
-        0, {0., 0, -(fWorldSizeX * .99 / 2. + 1.6 * mm)}, logsiSlab_AlongZ_1,
-        "physiSlab_AlongZ_1", lWorld, false, 0);
-
-    G4LogicalVolume *logsiSlab_AlongZ_2 =
-        new G4LogicalVolume(SolidSiBox_2,          // shape
-                            matSilicon,            // material
-                            "logsiSlab_AlongZ_2"); // name
-    auto physiSlab_AlongZ_2 = new G4PVPlacement(
-        0, {0., 0, (fWorldSizeX * .99 / 2. + 1.6 * mm)}, logsiSlab_AlongZ_2,
-        "physiSlab_AlongZ_2", lWorld, false, 0);
-    //*******************************************************************************//
-
-    auto SolidSiBox_3 =
-        new G4Box("SolidSiBox_3", boxsizeZ, boxsizeX, boxsizeY); // along Y
-
-    new G4Box("SolidSiBox_3", boxsizeZ, boxsizeY, boxsizeX); // along Y
-    G4LogicalVolume *logsiSlab_AlongY_1 =
-        new G4LogicalVolume(SolidSiBox_3,          // shape
-                            matSilicon,            // material
-                            "logsiSlab_AlongY_1"); // name
-    auto physiSlab_AlongY_1 = new G4PVPlacement(
-        0, {0., -(fWorldSizeX * .99 / 2. + 1.6 * mm), 0.}, logsiSlab_AlongY_1,
-        "physiSlab_AlongY_1", lWorld, false, 0);
-
-    G4LogicalVolume *logsiSlab_AlongY_2 =
-        new G4LogicalVolume(SolidSiBox_3,          // shape
-                            matSilicon,            // material
-                            "logsiSlab_AlongY_2"); // name
-    auto physiSlab_AlongY_2 = new G4PVPlacement(
-        0, {0., (fWorldSizeX * .99 / 2. + 1.6 * mm), 0.}, logsiSlab_AlongY_2,
-        "physiSlab_AlongY_2", lWorld, false, 0);
-  }
-  // ################################################################################//
-  // Monitor geometry: multiple slabs
-  // ################################################################################//
-  fXfront[0] = -0.5 * fAbsorSizeX;
-
-  std::cout << "fAbsorSizeX: " << fAbsorSizeX << std::endl;
-  std::cout << "fAbsorSizeY: " << fAbsorSizeY << std::endl;
-  std::cout << "fAbsorSizeZ: " << fAbsorSizeZ << std::endl;
-  //
-  for (G4int k = 1; k <= fNbOfAbsor; k++) {
-    G4Material *material = fAbsorMaterial_Slab[k];
-    G4String matname = material->GetName();
-
-    // G4Box* solidAbsor =
-    //   new G4Box(matname, fAbsorThickness[k] / 2, fAbsorSizeYZ / 2,
-    //   fAbsorSizeYZ / 2);
-    G4Box *solidAbsor = new G4Box(matname, fAbsorThickness[k] / 2,
-                                  fAbsorSizeY / 2, fAbsorSizeZ / 2);
-    G4LogicalVolume *logicAbsor = new G4LogicalVolume(solidAbsor, // solid
-                                                      material,   // material
-                                                      matname);   // name
-    //set step limit for the B4C layer
-    if (matname == "B4C_enriched") {
-        logicAbsor->SetUserLimits(new G4UserLimits(0.001*um));
-    }
-
-    // fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1];
-
-    //********************************************************************************/
-    // -The first slab is AlMg3(Aluminum-Magnesium alloy) as the front window
-    // material.
-
-    // -The second slab(s) is (are) 100 micron aluminum plate coated
-    // with 1 micron of B4C_enriched (Boron Carbide) as the neutron converter.
-    // B4C has good thermal neutron absorption performance and it is coated on
-    // the AlMg3 slab.
-
-    // -The third slab is 40 micron thick Stainless Steel as mesh.
-
-    // -The fourth slab is 500 micron thick AlMg3 as anode plate.
-
-    // -Finally, the fifth slab is 200 micron thick AlMg3 as the back window.
-
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        * <-1mm-> *<-1.7mm->*<-100um->* <-1mm-> *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-    //        *         *         *         *         *
-
-    //      AlMg3     Al-B4C    SSteel     AlMg3      AlMg3
-    //     (front)  (converter) (mesh)    (anode)     (back)
-    //     (200um)  (100um+1um) (40um)    (500 um)   (200 um)
-
-    // Check the macro file for the material and thickness definitions.
-    //********************************************************************************/
-    // The distance between the slabs. This is hardcoded for now. In the future,
-    // we will implement this in a more flexible way. Or we will use gdml for
-    // complex geometries.
-    //--------------------------------------------------------------------------------/
-    // if (k == 1 || k == 3) {
-    //   fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1];
-    // } else {
-    //   fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1] + 1. * mm;
-    // }
-    //--------------------------------------------------------------------------------/
-    switch (k) {
-    case 1:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1];
-      break;
-    case 2:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1] + 1. * mm;
-      break;
-    case 3:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1];
-      break;
-    case 4:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1] + 1.7/3 * mm;
-      break;
-    case 5:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1] + 0.1 * mm;
-      break;
-    case 6:
-      fXfront[k] = fXfront[k - 1] + fAbsorThickness[k - 1] + 1. * mm;
-      break;
-    }
-
-    //********************************************************************************/
-    // Create the physical volume for the slabs
-    //********************************************************************************/
-    G4double xcenter = fXfront[k] + 0.5 * fAbsorThickness[k];
-    G4ThreeVector position = G4ThreeVector(xcenter, 0., 0.);
-
-    new G4PVPlacement(0,          // no rotation
-                      position,   // position
-                      logicAbsor, // logical volume
-                      matname,    // name
-                      lWorld,     // mother
-                      false,      // no boulean operat
-                      k);         // copy number
-
-    // Set visualization attributes
-    G4VisAttributes *AbsorAtt;
-    if (matname == "AlMg3") {
-      AbsorAtt = new G4VisAttributes(G4Color(0.5, 0.5, 0.5));
-      logicAbsor->SetVisAttributes(AbsorAtt);
-    } else if (matname == "B4C_enriched") {
-      AbsorAtt = new G4VisAttributes(G4Color(0.0, 0.0, 0.0, 0.4));
-      logicAbsor->SetVisAttributes(AbsorAtt);
-    } else if (matname == "SSteel") {
-      AbsorAtt = new G4VisAttributes(G4Color(0.5, 0.5, 0.6));
-      logicAbsor->SetVisAttributes(AbsorAtt);
-    }
+  config.absorberLayers.reserve(fNbOfAbsor);
+  for (G4int layer = 1; layer <= fNbOfAbsor; ++layer) {
+    AbsorberLayerConfig layerConfig;
+    layerConfig.thickness = fAbsorThickness[layer];
+    layerConfig.material = fAbsorMaterial_Slab[layer];
+    config.absorberLayers.push_back(layerConfig);
   }
 
-// ################################################################################//
-// Monitor geometry: Aluminum box
-// ################################################################################//
-  G4double alboxsizeX = 1.0 * mm;
-  G4double alboxsizeY = 0.5 * (fAbsorSizeY);
-  G4double alboxsizeZ = 0.5 * (fXfront[fNbOfAbsor] + fAbsorThickness[fNbOfAbsor]);
-  
-// ******************************************************************************//
-  auto SolidAlBox_1 =
-      new G4Box("SolidAlBox_1", alboxsizeZ, alboxsizeY, alboxsizeX); // along Z
-  G4LogicalVolume *logalSlab_AlongZ_1 =
-      new G4LogicalVolume(SolidAlBox_1,          // shape
-                          fmatAlu,            // material
-                          "logalSlab_AlongZ_1"); // name
-  auto physiSlab_AlongZ_1 = new G4PVPlacement(
-      0, {alboxsizeZ, 0, fAbsorSizeZ/2+alboxsizeX}, logalSlab_AlongZ_1,
-      "phyalSlab_AlongZ_1", lWorld, false, 0);
-
-  G4LogicalVolume *logalSlab_AlongZ_2 =
-      new G4LogicalVolume(SolidAlBox_1,          // shape
-                          fmatAlu,            // material
-                          "logalSlab_AlongZ_2"); // name
-  auto physiSlab_AlongZ_2 = new G4PVPlacement(
-      0, {alboxsizeZ, 0, -(fAbsorSizeZ/2+alboxsizeX)}, logalSlab_AlongZ_2,
-      "phyalSlab_AlongZ_2", lWorld, false, 0);
-    //*******************************************************************************//
-    // ******************************************************************************//
-  auto SolidAlBox_2 =
-      new G4Box("SolidAlBox_2", alboxsizeZ, alboxsizeX, 0.5 * (fAbsorSizeZ)); // along y
-  G4LogicalVolume *logalSlab_AlongY_1 =
-      new G4LogicalVolume(SolidAlBox_2,          // shape
-                          fmatAlu,            // material
-                          "logalSlab_AlongY_1"); // name
-  auto physiSlab_AlongY_1 = new G4PVPlacement(
-      0, {alboxsizeZ, fAbsorSizeY/2+alboxsizeX,0}, logalSlab_AlongY_1,
-      "phyalSlab_AlongY_1", lWorld, false, 0);
-
-  G4LogicalVolume *logalSlab_AlongY_2 =
-      new G4LogicalVolume(SolidAlBox_2,          // shape
-                          fmatAlu,            // material
-                          "logalSlab_AlongY_2"); // name
-  auto physiSlab_AlongY_2 = new G4PVPlacement(
-      0, {alboxsizeZ,  -(fAbsorSizeY/2+alboxsizeX),0}, logalSlab_AlongY_2,
-      "phyalSlab_AlongY_2", lWorld, false, 0);
-    //*******************************************************************************//
-  // ################################################################################//
-  // Monitor geometry: HeCO2 gas
-  // ################################################################################//
-  G4double gasboxsizeX[fNbOfAbsor];
-  for (G4int k = 1; k <= fNbOfAbsor-1; k++) {
-    if (k==2){
-      continue;
-    }
-    gasboxsizeX[k]=(-(fXfront[k] + 1 * fAbsorThickness[k])+fXfront[k+1])*0.5;
-  }
-  G4double gasboxsizeY = 0.5 * (fAbsorSizeY);
-  G4double gasboxsizeZ = 0.5 * (fAbsorSizeZ);
-
-  // ******************************************************************************//
-  for (G4int k = 1; k <= fNbOfAbsor-1; k++) {
-    if (k==2){
-      continue;
-    }
-  auto SolidgasBox =
-      new G4Box("SolidgasBox", gasboxsizeX[k], gasboxsizeY, gasboxsizeZ); 
-  G4LogicalVolume *loggasBox =
-      new G4LogicalVolume(SolidgasBox,          // shape
-                          fHeCO2Material,            // material
-                          "loggasBox"); // name
-  // Set small step limit for gas volume
-  loggasBox->SetUserLimits(
-    new G4UserLimits(0.01*mm)
-  );
-  auto phygasBox = new G4PVPlacement(
-      0, {(fXfront[k] +  fAbsorThickness[k])+gasboxsizeX[k], 0, 0}, loggasBox,
-      "phygasBox", lWorld, false, k,true);
-
-  // Set visualization attributes
-    G4VisAttributes *gasAtt;
-      gasAtt = new G4VisAttributes(G4Color(0., 1, 0.));
-      loggasBox->SetVisAttributes(gasAtt);
-  }
-  // ###############################################################################//
-  // PrintParameters();
-
-  // always return the root volume
-  //
+  fPWorld = geometry->Construct(config);
   return fPWorld;
 }
 

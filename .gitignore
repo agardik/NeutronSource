@@ -1,6 +1,7 @@
 build/
 build2/
 build3/
+Gold_foil_exp_build/
 .vscode/
 NeutronSource.code-workspace
 Results/

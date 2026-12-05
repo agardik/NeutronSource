@@ -54,8 +54,8 @@ int main(int argc, char **argv) {
 
   // choose the Random engine
   G4Random::setTheEngine(new CLHEP::RanecuEngine);
-  CLHEP::HepRandom::setTheSeed(1245087999, 1152158266); // fixed seed for test
-  // CLHEP::HepRandom::setTheSeed(time(0)); // random seed for production
+  //CLHEP::HepRandom::setTheSeed(1245087999, 1152158266); // fixed seed for test
+  CLHEP::HepRandom::setTheSeed(time(0)); // random seed for production
 
   // use G4SteppingVerboseWithUnits
   G4int precision = 4;

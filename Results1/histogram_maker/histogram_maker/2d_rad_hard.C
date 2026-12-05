@@ -1,7 +1,7 @@
 void plotXY_Edep2D() {
 
     // Open file
-    TFile *f = TFile::Open("testoutput2.root");
+    TFile *f = TFile::Open("tungsten_1cm.root");
     if (!f || f->IsZombie()) { printf("Cannot open file\n"); return; }
     TTree *t = (TTree*)f->Get("Hits");
 
@@ -19,8 +19,8 @@ void plotXY_Edep2D() {
     // 2D histogram with units
     TH2D *h2 = new TH2D("h2",
         "Energy Deposition in Electronics;X [mm];Y [mm]",
-        9, 0, 200,
-        6, -120, 0);
+        18, 0, 200,
+        12, -120, 0);
 
     // The new tree has no fX/fY branches, only pre/post step positions.
     // Use the step midpoint as the hit position, weighted by Edep.

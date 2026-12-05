@@ -11,7 +11,7 @@
 void sphere_energy_spectra()
 {
     // Open file
-    TFile *f = TFile::Open("testoutput2.root");
+    TFile *f = TFile::Open("tungsten_1cm.root");
     if (!f || f->IsZombie()) {
         std::cout << "Error opening file!" << std::endl;
         return;
