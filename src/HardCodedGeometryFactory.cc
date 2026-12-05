@@ -1,5 +1,5 @@
 #include "HardCodedGeometryFactory.hh"
-
+#include "GoldFoilGeometry.hh"
 #include "G4Exception.hh"
 #include "NeutronMonitorGeometry.hh"
 
@@ -10,6 +10,11 @@ std::unique_ptr<HardCodedGeometry> CreateHardCodedGeometry(
     {
         return std::unique_ptr<HardCodedGeometry>(
             new NeutronMonitorGeometry());
+    }
+
+    if (geometryName == "GoldFoil")
+    {
+        return std::unique_ptr<HardCodedGeometry>(new GoldFoilGeometry());
     }
 
     G4ExceptionDescription description;

@@ -106,6 +106,10 @@ void EventAction::EndOfEventAction(const G4Event* event)
         fElectronicsHCID = hcTable->GetCollectionID("ElectronicsSD/ElectronicsHitsCollection");
     if (fSphereHCID < 0)
         fSphereHCID = hcTable->GetCollectionID("SphereSD/SphereHitsCollection");
+    if (fGammaShellHCID < 0)
+        fGammaShellHCID = hcTable->GetCollectionID("GammaShellSD/GammaShellHitsCollection");
+
+    
 
     // ==========================
     // LOOP OVER ALL THREE COLLECTIONS
@@ -157,6 +161,87 @@ void EventAction::EndOfEventAction(const G4Event* event)
             analysisManager->FillNtupleSColumn(9, 24, hit->GetSDName());
 
             analysisManager->AddNtupleRow(9);
+        }
+    }
+    // ============================================================
+    // GAMMA SHELL HITS
+    // Write gamma crossings to ntuple fGammaShellNtupleID (10)
+    // ============================================================
+
+    
+
+    if (fGammaShellHCID >= 0)
+    {
+        // Guard: the ntuple must have been created in RunAction.
+        // If it is missing, report it once per thread instead of crashing.
+        if (analysisManager->GetNofNtuples() <= fGammaShellNtupleID)
+        {
+            static G4ThreadLocal G4bool warned = false;
+            if (!warned)
+            {
+                G4cerr << "[EventAction] ERROR: ntuple " << fGammaShellNtupleID
+                       << " (GammaShell) does not exist ("
+                       << analysisManager->GetNofNtuples()
+                       << " ntuples defined). Add it in RunAction.cc after "
+                          "FinishNtuple(9) and rebuild."
+                       << G4endl;
+                warned = true;
+            }
+            return;
+        }
+
+        auto* gammaHC =
+            static_cast<MyHitsCollection*>(
+                hce->GetHC(fGammaShellHCID)
+            );
+
+        if (gammaHC)
+        {
+            for (size_t i = 0; i < gammaHC->GetSize(); ++i)
+            {
+                auto* hit = (*gammaHC)[i];
+
+                analysisManager->FillNtupleIColumn(
+                    fGammaShellNtupleID, 0, hit->GetEventID()
+                );
+
+                analysisManager->FillNtupleIColumn(
+                    fGammaShellNtupleID, 1, hit->GetTrackID()
+                );
+
+                analysisManager->FillNtupleIColumn(
+                    fGammaShellNtupleID, 2, hit->GetParentID()
+                );
+
+                // MyHit stores kinetic energy in MeV.
+                analysisManager->FillNtupleDColumn(
+                    fGammaShellNtupleID, 3, hit->GetKineticEnergy() * 1000.0
+                );
+
+                auto pos = hit->GetPrePosition();
+
+                analysisManager->FillNtupleDColumn(
+                    fGammaShellNtupleID, 4, pos.x()
+                );
+
+                analysisManager->FillNtupleDColumn(
+                    fGammaShellNtupleID, 5, pos.y()
+                );
+
+                analysisManager->FillNtupleDColumn(
+                    fGammaShellNtupleID, 6, pos.z()
+                );
+
+                analysisManager->FillNtupleDColumn(
+                    fGammaShellNtupleID, 7, hit->GetPreTime()
+                );
+
+                analysisManager->FillNtupleSColumn(
+                    fGammaShellNtupleID, 8, hit->GetCreatorProcess()
+                );
+
+                analysisManager->AddNtupleRow(fGammaShellNtupleID);
+            }
         }
     }
 }

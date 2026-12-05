@@ -1,0 +1,33 @@
+#
+# Macro for the GoldFoil geometry (197Au(n,gamma)198Au -> 411.8 keV gammas)
+#
+/control/verbose 2
+/run/verbose 1
+#
+# ---- geometry ----
+/testhadr/det/setGeometry GoldFoil
+/testhadr/det/goldFoil/setMaterial G4_Au
+/testhadr/det/goldFoil/setRadius 6.35 mm
+/testhadr/det/goldFoil/setThickness 0.1 mm
+/testhadr/det/goldFoil/setShellRadius 50 mm
+/testhadr/det/goldFoil/setShellThickness 1 mm
+#
+/run/initialize
+#
+# Allow all decays (198Au t1/2 = 2.7 d is fine, but keep it explicit)
+/process/had/rdm/thresholdForVeryLongDecayTime 1.0e+60 year
+#
+# ---- source: circular neutron beam along +Z, 1 mm upstream of the foil ----
+/gps/particle neutron
+/gps/ene/mono 0.025 eV
+/gps/pos/type Plane
+/gps/pos/shape Circle
+/gps/pos/radius 6.35 mm
+/gps/pos/centre 0 0 -1 mm
+/gps/direction 0 0 1
+#
+/analysis/setFileName GoldFoil_run0
+#
+/tracking/verbose 0
+/run/printProgress 100000
+/run/beamOn 1000000

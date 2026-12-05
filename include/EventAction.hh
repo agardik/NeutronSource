@@ -51,12 +51,18 @@ class EventAction : public G4UserEventAction
     void AddEdep(G4double Edep);
     void AddEflow(G4double Eflow);
 
+    explicit EventAction(G4int gammaShellNtupleID)
+    : fGammaShellNtupleID(gammaShellNtupleID)
+    {}
+
   private:
     G4double fTotalEnergyDeposit = 0.;
     G4double fTotalEnergyFlow = 0.;
     G4int fGasHCID         = -1;
+    G4int fGammaShellHCID = -1;
     G4int fElectronicsHCID = -1;
     G4int fSphereHCID      = -1;
+    G4int fGammaShellNtupleID = -1;
 };
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

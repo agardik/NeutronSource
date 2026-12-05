@@ -37,6 +37,9 @@
 #include "G4VUserDetectorConstruction.hh"
 #include "globals.hh"
 #include "G4UserLimits.hh"
+#include "HardCodedGeometry.hh"      // for GoldFoilConfig
+
+class GoldFoilMessenger;
 
 class G4LogicalVolume;
 class G4Material;
@@ -97,6 +100,13 @@ public:
   G4double GetWorldSizeX() { return fWorldSizeX; };
   G4double GetWorldSizeYZ() { return fWorldSizeYZ; };
 
+  void SetGeometryName(const G4String&);
+  void SetGoldFoilMaterial(const G4String&);
+  void SetGoldFoilRadius(G4double);
+  void SetGoldFoilThickness(G4double);
+  void SetGoldFoilShellRadius(G4double);
+  void SetGoldFoilShellThickness(G4double);
+
   void PrintParameters();
 
 private:
@@ -144,6 +154,10 @@ private:
   G4String fWriteFile;
   G4String fStepFile;
   G4int fWritingChoice;
+
+  G4String fGeometryName = "NeutronMonitor";
+  GoldFoilConfig fGoldFoil;
+  GoldFoilMessenger* fGoldFoilMessenger = nullptr;
 
 private:
   void DefineMaterials();

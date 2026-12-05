@@ -270,6 +270,56 @@ RunAction::RunAction(DetectorConstruction *det, PrimaryGeneratorAction *prim)
   analysisManager->CreateNtupleSColumn("fSDName");
 
   analysisManager->FinishNtuple(9);
+
+  // ------------------------------------------------------------
+  // GammaShell ntuple
+  // ------------------------------------------------------------
+
+  fGammaShellNtupleID = analysisManager->CreateNtuple(
+      "GammaShell",
+      "Gammas crossing the 4pi shell"
+  );
+
+  G4cout << "[Analysis] GammaShell ntuple ID = "
+        << fGammaShellNtupleID << G4endl;
+
+  analysisManager->CreateNtupleIColumn(
+      fGammaShellNtupleID, "fEvent"
+  );
+
+  analysisManager->CreateNtupleIColumn(
+      fGammaShellNtupleID, "fTrackID"
+  );
+
+  analysisManager->CreateNtupleIColumn(
+      fGammaShellNtupleID, "fParentID"
+  );
+
+  analysisManager->CreateNtupleDColumn(
+      fGammaShellNtupleID, "fEnergy_keV"
+  );
+
+  analysisManager->CreateNtupleDColumn(
+      fGammaShellNtupleID, "fX"
+  );
+
+  analysisManager->CreateNtupleDColumn(
+      fGammaShellNtupleID, "fY"
+  );
+
+  analysisManager->CreateNtupleDColumn(
+      fGammaShellNtupleID, "fZ"
+  );
+
+  analysisManager->CreateNtupleDColumn(
+      fGammaShellNtupleID, "fTime_ns"
+  );
+
+  analysisManager->CreateNtupleSColumn(
+      fGammaShellNtupleID, "fCreatorProcessName"
+  );
+
+  analysisManager->FinishNtuple(fGammaShellNtupleID);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

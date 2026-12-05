@@ -4,6 +4,7 @@
 #include "G4Material.hh"
 #include "globals.hh"
 #include "G4VPhysicalVolume.hh"
+#include "G4SystemOfUnits.hh"
 
 #include <vector>
 
@@ -13,6 +14,15 @@ struct AbsorberLayerConfig
 {
     G4double thickness = 0.0;
     G4Material* material = nullptr;
+};
+
+struct GoldFoilConfig
+{
+    G4Material* material = nullptr;
+    G4double radius         = 6.35 * mm;
+    G4double thickness      = 0.1 * mm;
+    G4double shellRadius    = 50.0 * mm;   // inner radius of 4pi scoring shell
+    G4double shellThickness = 1.0 * mm;
 };
 
 // All information a hard-coded geometry needs is passed explicitly.
@@ -34,6 +44,7 @@ struct HardCodedGeometryConfig
 
     G4bool createSiliconSlabs = false;
     std::vector<AbsorberLayerConfig> absorberLayers;
+    GoldFoilConfig goldFoil;
 };
 
 // Base interface for every geometry built directly in C++.

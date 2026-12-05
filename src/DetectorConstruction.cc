@@ -56,6 +56,9 @@
 #include "SensitiveDetector.hh"
 #include "G4SDManager.hh"
 
+#include "GoldFoilMessenger.hh"
+#include "GammaShellSD.hh"
+
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 DetectorConstruction::DetectorConstruction() {
@@ -79,11 +82,20 @@ DetectorConstruction::DetectorConstruction() {
   fStepFile = "mbb";
   fWritingChoice = 1;
   fDetectorMessenger = new DetectorMessenger(this);
+
+  // Gold foil geometry: default material and its messenger.
+  // The messenger must be created after DetectorMessenger, which defines
+  // the /testhadr/det/ directory.
+  fGoldFoil.material = G4NistManager::Instance()->FindOrBuildMaterial("G4_Au");
+  fGoldFoilMessenger = new GoldFoilMessenger(this);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-DetectorConstruction::~DetectorConstruction() { delete fDetectorMessenger; }
+DetectorConstruction::~DetectorConstruction() {
+  delete fGoldFoilMessenger;
+  delete fDetectorMessenger;
+}
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
@@ -99,13 +111,18 @@ G4VPhysicalVolume *DetectorConstruction::Construct() {
 
     fParser.Read(fReadFile);
 
-    // Get a volume in the gdml file
-    G4LogicalVolume *LVgas = fParser.GetVolume("LV_GasVol_Box"); // Gas_Volume as an example
-    G4LogicalVolume *LVB4C = fParser.GetVolume("LV_B4C");
-    // Set small step limit for gas volume
-    LVgas->SetUserLimits(new G4UserLimits(0.1*mm));
-    // Set small step limit for B4C volume
-    LVB4C->SetUserLimits(new G4UserLimits(1*um));
+    // Optional step limits. Looked up in the volume store with
+    // verbose=false, because fParser.GetVolume() is fatal if a volume is
+    // missing (e.g. in the gold foil GDML, which has neither of these).
+    G4LogicalVolumeStore *lvStoreGDML = G4LogicalVolumeStore::GetInstance();
+    if (G4LogicalVolume *LVgas = lvStoreGDML->GetVolume("LV_GasVol_Box", false)) {
+      // Set small step limit for gas volume
+      LVgas->SetUserLimits(new G4UserLimits(0.1*mm));
+    }
+    if (G4LogicalVolume *LVB4C = lvStoreGDML->GetVolume("LV_B4C", false)) {
+      // Set small step limit for B4C volume
+      LVB4C->SetUserLimits(new G4UserLimits(1*um));
+    }
 
     // READING GDML FILES OPTION: 2nd Boolean argument "Validate".
     // Flag to "false" disables check with the Schema when reading GDML file.
@@ -194,6 +211,19 @@ void DetectorConstruction::ConstructSDandField()
     // Collection name must match EventAction: GetCollectionID("SphereHitsCollection")
     // ------------------------------------------------------------------
     //registerSD("LV_Sphere", "SphereSD", "SphereHitsCollection", false);
+
+    // ------------------------------------------------------------------
+    // GOLD FOIL 4pi GAMMA SHELL
+    // Only exists when the GoldFoil geometry is selected. Gammas crossing
+    // the shell outward are written to ntuple 10 ("GammaShell").
+    // ------------------------------------------------------------------
+    if (G4LogicalVolume* lvShell = lvStore->GetVolume("LV_GammaShell", false))
+    {
+        auto* sd = new GammaShellSD("GammaShellSD");
+        G4SDManager::GetSDMpointer()->AddNewDetector(sd);
+        lvShell->SetSensitiveDetector(sd);
+        G4cout << "[SD] GammaShellSD registered on: LV_GammaShell" << G4endl;
+    }
 }
  
 // ===========================================================================
@@ -405,9 +435,10 @@ G4VPhysicalVolume *DetectorConstruction::ConstructVolumes() {
   G4LogicalVolumeStore::GetInstance()->Clean();
   G4SolidStore::GetInstance()->Clean();
 
-  // Select the hard-coded geometry here. To use another implementation,
-  // change this name to the name registered in HardCodedGeometryFactory.cc.
-  const G4String geometryName = "NeutronMonitor";
+  // Select the hard-coded geometry. It is chosen from a macro with
+  //   /testhadr/det/setGeometry NeutronMonitor|GoldFoil
+  // and must match a name registered in HardCodedGeometryFactory.cc.
+  const G4String geometryName = fGeometryName;
   auto geometry = CreateHardCodedGeometry(geometryName);
 
   // Pass only the information the geometry needs. The geometry class does
@@ -422,17 +453,25 @@ G4VPhysicalVolume *DetectorConstruction::ConstructVolumes() {
   config.worldSizeY = 1.0 * m;
   config.worldSizeZ = 1.0 * m;
 
-  config.absorberSizeX = fAbsorSizeX;
-  config.absorberSizeY = fAbsorSizeY;
-  config.absorberSizeZ = fAbsorSizeZ;
-  config.createSiliconSlabs = CreateSiliconSlabs;
+  // Gold foil parameters (only used by the GoldFoil geometry)
+  config.goldFoil = fGoldFoil;
 
-  config.absorberLayers.reserve(fNbOfAbsor);
-  for (G4int layer = 1; layer <= fNbOfAbsor; ++layer) {
-    AbsorberLayerConfig layerConfig;
-    layerConfig.thickness = fAbsorThickness[layer];
-    layerConfig.material = fAbsorMaterial_Slab[layer];
-    config.absorberLayers.push_back(layerConfig);
+  // Neutron monitor parameters (only used by the NeutronMonitor geometry).
+  // fAbsorMaterial_Slab[] is uninitialised unless set from a macro, so only
+  // copy the layers when that geometry is selected.
+  if (geometryName == "NeutronMonitor") {
+    config.absorberSizeX = fAbsorSizeX;
+    config.absorberSizeY = fAbsorSizeY;
+    config.absorberSizeZ = fAbsorSizeZ;
+    config.createSiliconSlabs = CreateSiliconSlabs;
+
+    config.absorberLayers.reserve(fNbOfAbsor);
+    for (G4int layer = 1; layer <= fNbOfAbsor; ++layer) {
+      AbsorberLayerConfig layerConfig;
+      layerConfig.thickness = fAbsorThickness[layer];
+      layerConfig.material = fAbsorMaterial_Slab[layer];
+      config.absorberLayers.push_back(layerConfig);
+    }
   }
 
   fPWorld = geometry->Construct(config);
@@ -609,5 +648,63 @@ void DetectorConstruction::SetSiliconSlabs(G4int val) {
 //*********************************************************************************//
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+// Geometry selection and gold foil setters
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+
+void DetectorConstruction::SetGeometryName(const G4String& name) {
+  fGeometryName = name;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
+
+void DetectorConstruction::SetGoldFoilMaterial(const G4String& name) {
+  G4Material* mat = G4NistManager::Instance()->FindOrBuildMaterial(name);
+  if (!mat) {
+    G4cout << "\n--> warning from DetectorConstruction::SetGoldFoilMaterial : "
+           << name << " not found. Command refused" << G4endl;
+    return;
+  }
+  fGoldFoil.material = mat;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
+
+void DetectorConstruction::SetGoldFoilRadius(G4double val) {
+  if (val <= DBL_MIN) {
+    G4cout << "\n --->warning from SetGoldFoilRadius: value " << val
+           << " out of range. Command refused" << G4endl;
+    return;
+  }
+  fGoldFoil.radius = val;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
+
+void DetectorConstruction::SetGoldFoilThickness(G4double val) {
+  if (val <= DBL_MIN) {
+    G4cout << "\n --->warning from SetGoldFoilThickness: value " << val
+           << " out of range. Command refused" << G4endl;
+    return;
+  }
+  fGoldFoil.thickness = val;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
+
+void DetectorConstruction::SetGoldFoilShellRadius(G4double val) {
+  if (val <= DBL_MIN) {
+    G4cout << "\n --->warning from SetGoldFoilShellRadius: value " << val
+           << " out of range. Command refused" << G4endl;
+    return;
+  }
+  fGoldFoil.shellRadius = val;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
+
+void DetectorConstruction::SetGoldFoilShellThickness(G4double val) {
+  if (val <= DBL_MIN) {
+    G4cout << "\n --->warning from SetGoldFoilShellThickness: value " << val
+           << " out of range. Command refused" << G4endl;
+    return;
+  }
+  fGoldFoil.shellThickness = val;
+  G4RunManager::GetRunManager()->ReinitializeGeometry();
+}
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

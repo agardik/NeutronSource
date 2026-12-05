@@ -51,20 +51,22 @@ void ActionInitialization::BuildForMaster() const
 
 void ActionInitialization::Build() const
 {
-  PrimaryGeneratorAction* primary = new PrimaryGeneratorAction(fDetector);
-  SetUserAction(primary);
+    auto* primary = new PrimaryGeneratorAction(fDetector);
+    SetUserAction(primary);
 
-  RunAction* runAction = new RunAction(fDetector, primary);
-  SetUserAction(runAction);
+    auto* runAction = new RunAction(fDetector, primary);
+    SetUserAction(runAction);
 
-  EventAction* event = new EventAction();
-  SetUserAction(event);
+    auto* event = new EventAction(
+        runAction->GetGammaShellNtupleID()
+    );
+    SetUserAction(event);
 
-  TrackingAction* trackingAction = new TrackingAction(event);
-  SetUserAction(trackingAction);
+    auto* trackingAction = new TrackingAction(event);
+    SetUserAction(trackingAction);
 
-  SteppingAction* steppingAction = new SteppingAction(event);
-  //SetUserAction(steppingAction);
+    auto* steppingAction = new SteppingAction(event);
+    // SetUserAction(steppingAction);
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
